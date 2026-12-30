@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>CHIẾN CƠ NEON — Hangar & Arcade</title>
+    <title>CHIẾN CƠ NEON — Hangar v4</title>
     <style>
         *,
         *::before,
@@ -70,8 +70,8 @@
         .hud-panel {
             display: flex;
             align-items: center;
-            gap: 12px;
-            background: rgba(6, 12, 30, 0.76);
+            gap: 11px;
+            background: rgba(6, 12, 30, 0.78);
             border: 1px solid rgba(0, 245, 255, 0.35);
             border-radius: 14px;
             padding: 7px 12px;
@@ -93,7 +93,7 @@
         }
 
         .stat-value {
-            font-size: 18px;
+            font-size: 17px;
             font-weight: 900;
             color: #fff;
             font-variant-numeric: tabular-nums;
@@ -113,7 +113,7 @@
 
         .divider {
             width: 1px;
-            height: 24px;
+            height: 22px;
             background: rgba(0, 245, 255, 0.25);
         }
 
@@ -127,15 +127,15 @@
         .lives-box {
             display: flex;
             gap: 3px;
-            background: rgba(6, 12, 30, 0.76);
+            background: rgba(6, 12, 30, 0.78);
             border: 1px solid rgba(255, 45, 120, 0.4);
             border-radius: 12px;
             padding: 7px 9px;
         }
 
         .heart {
-            width: 18px;
-            height: 18px;
+            width: 17px;
+            height: 17px;
             fill: #ff2d78;
             filter: drop-shadow(0 0 6px rgba(255, 45, 120, .8));
         }
@@ -163,7 +163,20 @@
             border-color: rgba(148, 163, 184, .35);
         }
 
-        /* Nút kỹ năng (mobile + desktop) */
+        .mode-pill {
+            display: inline-flex;
+            align-self: flex-start;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .08em;
+            padding: 3px 9px;
+            border-radius: 99px;
+            background: rgba(255, 45, 120, .2);
+            border: 1px solid rgba(255, 45, 120, .65);
+            color: #fecdd3;
+        }
+
+        /* Nút kỹ năng */
         #skill-bar {
             position: absolute;
             right: 14px;
@@ -211,7 +224,8 @@
             transition: height 0.08s linear;
         }
 
-        .skill-btn span {
+        .skill-btn span,
+        .skill-btn small {
             position: relative;
             z-index: 2;
         }
@@ -272,10 +286,10 @@
 
         .card {
             width: 100%;
-            max-width: 540px;
+            max-width: 560px;
             max-height: 92dvh;
             overflow-y: auto;
-            background: rgba(7, 14, 34, 0.92);
+            background: rgba(7, 14, 34, 0.94);
             border: 1.5px solid rgba(0, 245, 255, 0.45);
             border-radius: 22px;
             padding: 22px;
@@ -298,7 +312,33 @@
             color: #94a3b8;
             letter-spacing: 0.08em;
             text-transform: uppercase;
-            margin: 4px 0 14px;
+            margin: 4px 0 12px;
+        }
+
+        /* Mode toggle */
+        .mode-switch {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .mode-btn {
+            padding: 9px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, .3);
+            background: rgba(15, 23, 42, .7);
+            color: #cbd5e1;
+            font-weight: 800;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .mode-btn.active {
+            border-color: #ff2d78;
+            background: rgba(255, 45, 120, .2);
+            color: #fff;
+            box-shadow: 0 0 14px rgba(255, 45, 120, .28);
         }
 
         /* Hangar */
@@ -306,7 +346,7 @@
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 10px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
             text-align: left;
         }
 
@@ -314,7 +354,7 @@
             border: 1px solid rgba(148, 163, 184, .28);
             background: rgba(15, 23, 42, .72);
             border-radius: 14px;
-            padding: 11px;
+            padding: 10px;
             cursor: pointer;
             transition: .15s;
         }
@@ -325,12 +365,16 @@
             background: rgba(14, 116, 144, .22);
         }
 
-        .ship-name {
-            font-weight: 900;
-            font-size: 14px;
+        .ship-head {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 6px;
+        }
+
+        .ship-name {
+            font-weight: 900;
+            font-size: 14px;
         }
 
         .ship-tag {
@@ -338,6 +382,7 @@
             padding: 2px 6px;
             border-radius: 99px;
             background: rgba(255, 255, 255, .1);
+            color: #e2e8f0;
         }
 
         .ship-desc {
@@ -372,7 +417,7 @@
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
         }
 
         .upg-btn {
@@ -389,6 +434,38 @@
         .upg-btn:disabled {
             opacity: .45;
             cursor: not-allowed;
+        }
+
+        .ach-box {
+            text-align: left;
+            background: rgba(15, 23, 42, .55);
+            border: 1px solid rgba(148, 163, 184, .2);
+            border-radius: 12px;
+            padding: 9px 12px;
+            margin-bottom: 12px;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+
+        .ach-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .ach-chip {
+            padding: 3px 8px;
+            border-radius: 99px;
+            background: rgba(100, 116, 139, .25);
+            color: #94a3b8;
+            font-weight: 700;
+        }
+
+        .ach-chip.done {
+            background: rgba(0, 245, 255, .2);
+            border: 1px solid rgba(0, 245, 255, .55);
+            color: #67e8f9;
         }
 
         .btn-neon {
@@ -452,6 +529,7 @@
                     <button id="soundBtn" class="icon-btn" title="Âm thanh">♪</button>
                 </div>
             </div>
+            <span id="modePill" class="mode-pill">CHIẾN DỊCH</span>
             <div id="boss-hud" class="hidden">
                 <div class="boss-header"><span id="bossName">TRÙM</span><span id="bossHpText">100%</span></div>
                 <div class="boss-bar-bg">
@@ -471,13 +549,26 @@
         <div id="startScreen" class="overlay">
             <div class="card">
                 <div class="game-title">CHIẾN CƠ NEON</div>
-                <div class="subtitle">Chọn chiến cơ & nâng cấp vĩnh viễn</div>
+                <div class="subtitle">Hangar 4 chiến cơ • 2 chế độ • Thành tựu</div>
+
+                <div class="mode-switch">
+                    <button id="modeCampaign" class="mode-btn active">CHIẾN DỊCH (BOSS)</button>
+                    <button id="modeEndless" class="mode-btn">VÔ TẬN (ENDLESS)</button>
+                </div>
+
                 <div id="shipGrid" class="ship-grid"></div>
+
                 <div class="upgrade-row">
                     <button id="upgDmgBtn" class="upg-btn"></button>
                     <button id="upgHpBtn" class="upg-btn"></button>
                     <button id="upgMagnetBtn" class="upg-btn"></button>
                 </div>
+
+                <div class="ach-box">
+                    <div><b>Thành tựu</b> (<span id="achCount">0/4</span>)</div>
+                    <div id="achList" class="ach-list"></div>
+                </div>
+
                 <button id="startBtn" class="btn-neon">Xuất kích</button>
                 <div class="hint">Kéo chuột/chạm hoặc WASD • <b>E</b>: Dash • <b>Shift</b>: Ulti • <b>P</b>: Tạm dừng
                 </div>
@@ -506,6 +597,7 @@
     <script>
         (() => {
             'use strict';
+
             const SHIPS = [
                 { id: 'zeph', name: 'Zeph-X', tag: 'Cân bằng', color: '#00f5ff', hp: 3, dmg: 1.0, spd: 420, fire: 0.17, spread: 1, pierce: 2, desc: 'Tốc độ cao, đạn xuyên sớm.' },
                 { id: 'valk', name: 'Valkyrie', tag: 'Tỏa rộng', color: '#ff2d78', hp: 3, dmg: 0.9, spd: 390, fire: 0.19, spread: 3, pierce: 1, desc: 'Bắn 3 tia mặc định, dọn quái nhanh.' },
@@ -513,10 +605,23 @@
                 { id: 'nova', name: 'Nova-Z', tag: 'Sát thương', color: '#facc15', hp: 2, dmg: 1.45, spd: 440, fire: 0.14, spread: 1, pierce: 2, desc: 'Hỏa lực cực mạnh, máu mỏng.' }
             ];
 
-            const SAVE_KEY = 'chien_co_neon_save_v3';
+            const ACHS = [
+                { id: 'boss1', label: 'Hạ 1 Trùm', check: s => s.bossKills >= 1 },
+                { id: 's1000', label: '1.000 Điểm', check: s => s.high >= 1000 },
+                { id: 'upg3', label: 'Nâng cấp Lv.3+', check: s => s.upgDmg >= 2 || s.upgHp >= 2 || s.upgMagnet >= 2 },
+                { id: 'rich', label: '500 Xu', check: s => s.coins >= 500 }
+            ];
+
+            const SAVE_KEY = 'chien_co_neon_save_v4';
             const save = (() => {
-                try { return Object.assign({ high: 0, coins: 0, shipId: 'zeph', upgDmg: 0, upgHp: 0, upgMagnet: 0 }, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
-                catch { return { high: 0, coins: 0, shipId: 'zeph', upgDmg: 0, upgHp: 0, upgMagnet: 0 }; }
+                try {
+                    return Object.assign(
+                        { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0 },
+                        JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
+                    );
+                } catch {
+                    return { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0 };
+                }
             })();
             const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { } };
 
@@ -541,7 +646,13 @@
                     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
                     o.connect(g); g.connect(ctxA.destination); o.start(t); o.stop(t + dur);
                 };
-                return { unlock, toggle: () => (on = !on), shoot: () => tone('triangle', 680, 220, 0.06, 0.04), boom: () => tone('sawtooth', 160, 36, 0.22, 0.1), ulti: () => tone('sine', 220, 980, 0.35, 0.12) };
+                return {
+                    unlock,
+                    toggle: () => (on = !on),
+                    shoot: () => tone('triangle', 680, 220, 0.06, 0.04),
+                    boom: () => tone('sawtooth', 160, 36, 0.22, 0.1),
+                    ulti: () => tone('sine', 220, 980, 0.35, 0.12)
+                };
             })();
 
             let state = 'START', score = 0, runCoins = 0, wave = 1, nextBoss = 500, shake = 0, lastT = 0;
@@ -558,16 +669,64 @@
             }
             addEventListener('resize', resize);
             resize();
-            stars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: 0.9 + Math.random() * 1.8, v: 35 + Math.random() * 140 }));
+            stars = Array.from({ length: 95 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: 0.9 + Math.random() * 1.8, v: 35 + Math.random() * 140 }));
 
             const curShip = () => SHIPS.find(s => s.id === save.shipId) || SHIPS[0];
             const upgCost = lv => 150 + lv * 150;
 
+            function drawShipShape(c, shipId, color, phase) {
+                // Lửa động cơ
+                const fl = 12 + Math.sin(phase) * 5;
+                c.fillStyle = color;
+                c.globalAlpha = 0.85;
+                c.beginPath();
+                c.moveTo(-6, 15); c.lineTo(0, 15 + fl); c.lineTo(6, 15);
+                c.closePath(); c.fill();
+                c.globalAlpha = 1;
+
+                c.fillStyle = '#0f172a';
+                c.strokeStyle = color;
+                c.lineWidth = 2.4;
+                c.shadowColor = color;
+                c.shadowBlur = 14;
+                c.beginPath();
+
+                if (shipId === 'zeph') {
+                    // Cánh nhọn tốc độ cao
+                    c.moveTo(0, -26); c.lineTo(22, 16); c.lineTo(8, 9); c.lineTo(0, 18); c.lineTo(-8, 9); c.lineTo(-22, 16);
+                } else if (shipId === 'valk') {
+                    // Cánh chữ W tỏa rộng
+                    c.moveTo(0, -22); c.lineTo(10, -4); c.lineTo(26, 8); c.lineTo(14, 18); c.lineTo(0, 8); c.lineTo(-14, 18); c.lineTo(-26, 8); c.lineTo(-10, -4);
+                } else if (shipId === 'aegis') {
+                    // Giáp dày hình lục giác
+                    c.moveTo(0, -22); c.lineTo(18, -10); c.lineTo(22, 12); c.lineTo(10, 20); c.lineTo(-10, 20); c.lineTo(-22, 12); c.lineTo(-18, -10);
+                } else {
+                    // Nova-Z mũi kim sắc nét
+                    c.moveTo(0, -28); c.lineTo(8, -2); c.lineTo(20, 18); c.lineTo(5, 13); c.lineTo(0, 22); c.lineTo(-5, 13); c.lineTo(-20, 18); c.lineTo(-8, -2);
+                }
+                c.closePath();
+                c.fill();
+                c.stroke();
+
+                // Buồng lái
+                c.fillStyle = '#e0f2fe';
+                c.beginPath();
+                c.ellipse(0, -4, 3.8, 7.5, 0, 0, Math.PI * 2);
+                c.fill();
+                c.shadowBlur = 0;
+            }
+
             function renderHangar() {
+                document.getElementById('modeCampaign').classList.toggle('active', save.mode === 'campaign');
+                document.getElementById('modeEndless').classList.toggle('active', save.mode === 'endless');
+
                 const grid = document.getElementById('shipGrid');
                 grid.innerHTML = SHIPS.map(s => `
         <div class="ship-card ${s.id === save.shipId ? 'active' : ''}" data-id="${s.id}">
-            <div class="ship-name" style="color:${s.color}">${s.name}<span class="ship-tag">${s.tag}</span></div>
+            <div class="ship-head">
+                <div class="ship-name" style="color:${s.color}">${s.name}</div>
+                <span class="ship-tag">${s.tag}</span>
+            </div>
             <div class="ship-desc">${s.desc}</div>
             <div class="stat-bars">
                 <div>ATK</div><div class="bar"><i style="width:${Math.min(100, s.dmg * 62)}%"></i></div>
@@ -578,13 +737,17 @@
 
                 const bindUpg = (id, key, label) => {
                     const btn = document.getElementById(id), lv = save[key], cost = upgCost(lv);
-                    btn.textContent = `${label} Lv.${lv + 1} (${cost} xu)`;
+                    btn.textContent = `${label} Lv.${lv + 1} (${lv >= 5 ? 'MAX' : cost + ' xu'})`;
                     btn.disabled = save.coins < cost || lv >= 5;
                     btn.onclick = () => { if (save.coins >= cost && lv < 5) { save.coins -= cost; save[key]++; persist(); renderHangar(); } };
                 };
                 bindUpg('upgDmgBtn', 'upgDmg', 'Hỏa lực');
                 bindUpg('upgHpBtn', 'upgHp', 'Giáp');
                 bindUpg('upgMagnetBtn', 'upgMagnet', 'Nam châm');
+
+                const doneCount = ACHS.filter(a => a.check(save)).length;
+                document.getElementById('achCount').textContent = `${doneCount}/${ACHS.length}`;
+                document.getElementById('achList').innerHTML = ACHS.map(a => `<span class="ach-chip ${a.check(save) ? 'done' : ''}">${a.check(save) ? '✓ ' : ''}${a.label}</span>`).join('');
             }
 
             function showScreen(name) {
@@ -604,6 +767,7 @@
                 dashCd = 0; ultiCharge = 40; invuln = 1.4; shield = false; wLv = 1; rLv = 1;
                 player.x = W / 2; player.y = H - 120;
                 player.maxHp = s.hp + save.upgHp; player.hp = player.maxHp;
+                document.getElementById('modePill').textContent = save.mode === 'endless' ? 'VÔ TẬN (ENDLESS)' : 'CHIẾN DỊCH (BOSS)';
                 state = 'PLAYING';
                 showScreen('PLAYING');
                 syncHud();
@@ -699,15 +863,19 @@
                 shootT -= dt;
                 if (shootT <= 0) { fire(); shootT = Math.max(0.09, s.fire - (rLv - 1) * 0.02); }
 
-                if (!boss && score >= nextBoss) {
-                    boss = { x: W / 2, y: -70, ty: 125, w: Math.min(140, W * 0.36), h: 68, hp: 55 + wave * 35, maxHp: 55 + wave * 35, vx: 120 + wave * 12, t: 1.0 };
+                if (save.mode === 'campaign' && !boss && score >= nextBoss) {
+                    boss = { x: W / 2, y: -70, ty: 125, w: Math.min(144, W * 0.36), h: 68, hp: 55 + wave * 35, maxHp: 55 + wave * 35, vx: 120 + wave * 12, t: 1.0, phase: 0 };
                 }
+                if (save.mode === 'endless') {
+                    wave = Math.max(1, 1 + Math.floor(score / 450));
+                }
+
                 spawnT -= dt;
                 if (spawnT <= 0 && !boss) {
                     const r = Math.random();
                     const type = r > 0.84 ? 'kamikaze' : r > 0.58 ? 'tank' : 'scout';
                     enemies.push({ type, x: 32 + Math.random() * (W - 64), y: -36, hp: type === 'tank' ? 4 + wave : 1.5 + wave * 0.5, vy: type === 'kamikaze' ? 210 + wave * 14 : 110 + wave * 10, c: type === 'kamikaze' ? '#ff2d78' : type === 'tank' ? '#f59e0b' : '#38bdf8', t: 1.2 + Math.random() });
-                    spawnT = Math.max(0.32, 1.0 - wave * 0.07);
+                    spawnT = Math.max(0.26, 0.95 - wave * 0.07);
                 }
 
                 bullets.forEach(b => { b.x += b.vx * dt; b.y += b.vy * dt; });
@@ -746,8 +914,18 @@
                         if (boss.x < boss.w / 2 + 16 || boss.x > W - boss.w / 2 - 16) boss.vx *= -1;
                         boss.t -= dt;
                         if (boss.t <= 0) {
-                            [-0.4, -0.2, 0, 0.2, 0.4].forEach(a => eBullets.push({ x: boss.x, y: boss.y + 30, vx: Math.sin(a) * 250, vy: Math.cos(a) * 250, c: '#ff2d78' }));
-                            boss.t = Math.max(0.8, 1.5 - wave * 0.08);
+                            boss.phase = (boss.phase + 1) % 2;
+                            if (boss.phase === 0) {
+                                // Đạn quạt
+                                [-0.4, -0.2, 0, 0.2, 0.4].forEach(a => eBullets.push({ x: boss.x, y: boss.y + 30, vx: Math.sin(a) * 255, vy: Math.cos(a) * 255, c: '#ff2d78' }));
+                            } else {
+                                // Đạn tỏa vòng
+                                for (let k = 0; k < 10; k++) {
+                                    const a = (k / 10) * Math.PI * 2;
+                                    eBullets.push({ x: boss.x, y: boss.y + 10, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, c: '#facc15' });
+                                }
+                            }
+                            boss.t = Math.max(0.85, 1.55 - wave * 0.08);
                         }
                     }
                     for (const b of bullets) {
@@ -755,6 +933,8 @@
                             b.hit.add(boss); b.pierce--; boss.hp -= b.dmg;
                             if (boss.hp <= 0) {
                                 score += 250 * wave; wave++; nextBoss = score + 500; shake = 22;
+                                save.bossKills = (save.bossKills || 0) + 1;
+                                persist();
                                 orbs.push({ x: boss.x, y: boss.y, vy: 50, val: 25 });
                                 burst(boss.x, boss.y, '#facc15', 42); audio.boom(); boss = null; break;
                             }
@@ -765,7 +945,7 @@
                 for (let i = eBullets.length - 1; i >= 0; i--) {
                     const eb = eBullets[i]; eb.x += eb.vx * dt; eb.y += eb.vy * dt;
                     if (Math.hypot(eb.x - player.x, eb.y - player.y) < 18) { eBullets.splice(i, 1); hurt(); continue; }
-                    if (eb.y > H + 30) eBullets.splice(i, 1);
+                    if (eb.y > H + 30 || eb.y < -30 || eb.x < -30 || eb.x > W + 30) eBullets.splice(i, 1);
                 }
 
                 const magR = 140 + save.upgMagnet * 45;
@@ -805,16 +985,20 @@
                 if (state !== 'GAMEOVER' && !(invuln > 0 && Math.floor(invuln * 16) % 2)) {
                     ctx.save(); ctx.translate(player.x, player.y);
                     if (shield) { ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.stroke(); }
-                    ctx.fillStyle = '#0f172a'; ctx.strokeStyle = s.color; ctx.lineWidth = 2.5;
-                    ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(22, 16); ctx.lineTo(0, 10); ctx.lineTo(-22, 16); ctx.closePath();
-                    ctx.fill(); ctx.stroke();
+                    drawShipShape(ctx, s.id, s.color, player.phase);
                     ctx.restore();
                 }
 
                 bullets.forEach(b => { ctx.fillStyle = b.c; ctx.fillRect(b.x - 2.5, b.y - 10, 5, 20); });
                 eBullets.forEach(eb => { ctx.fillStyle = eb.c; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); });
                 enemies.forEach(e => { ctx.strokeStyle = e.c; ctx.fillStyle = '#0f172a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(e.x, e.y + 16); ctx.lineTo(e.x + 18, e.y - 16); ctx.lineTo(e.x - 18, e.y - 16); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-                if (boss) { ctx.strokeStyle = '#ff2d78'; ctx.fillStyle = '#1e0a18'; ctx.lineWidth = 3; ctx.fillRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h); ctx.strokeRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h); }
+                if (boss) {
+                    ctx.strokeStyle = '#ff2d78'; ctx.fillStyle = '#1e0a18'; ctx.lineWidth = 3;
+                    ctx.fillRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h);
+                    ctx.strokeRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h);
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath(); ctx.arc(boss.x, boss.y, 12, 0, Math.PI * 2); ctx.fill();
+                }
                 orbs.forEach(o => { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(o.x, o.y, 6.5, 0, Math.PI * 2); ctx.fill(); });
                 powerups.forEach(p => { ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.stroke(); });
                 particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 4, 4); });
@@ -830,6 +1014,8 @@
             addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE') triggerDash(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerUlti(); if (e.code === 'KeyP') { if (state === 'PLAYING') { state = 'PAUSED'; showScreen('PAUSED'); } else if (state === 'PAUSED') { state = 'PLAYING'; showScreen('PLAYING'); } } });
             addEventListener('keyup', e => keys[e.code] = false);
 
+            document.getElementById('modeCampaign').onclick = () => { save.mode = 'campaign'; persist(); renderHangar(); };
+            document.getElementById('modeEndless').onclick = () => { save.mode = 'endless'; persist(); renderHangar(); };
             document.getElementById('startBtn').onclick = startRun;
             document.getElementById('retryBtn').onclick = startRun;
             document.getElementById('resumeBtn').onclick = () => { state = 'PLAYING'; showScreen('PLAYING'); };
