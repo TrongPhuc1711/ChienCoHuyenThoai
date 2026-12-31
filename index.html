@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>CHIẾN CƠ NEON — Hangar v7</title>
+    <title>CHIẾN CƠ NEON — Hangar v8</title>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="icon-192.png">
     <meta name="theme-color" content="#040714">
@@ -560,6 +560,8 @@
 
                 <div id="shipGrid" class="ship-grid"></div>
 
+                <div id="weaponRow" class="upgrade-row"></div>
+
                 <div class="upgrade-row">
                     <button id="upgDmgBtn" class="upg-btn"></button>
                     <button id="upgHpBtn" class="upg-btn"></button>
@@ -629,11 +631,11 @@
             const save = (() => {
                 try {
                     return Object.assign(
-                        { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {} },
+                        { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {}, weapon: 'blaster' },
                         JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
                     );
                 } catch {
-                    return { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {} };
+                    return { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {}, weapon: 'blaster' };
                 }
             })();
             const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { } };
@@ -882,6 +884,84 @@
             const bossKind = () => save.mode === 'campaign' ? STAGES[stageIdx()].boss : bossN % BOSSES.length;
             const speedK = () => save.mode === 'campaign' ? STAGES[stageIdx()].spd : save.mode === 'hardcore' ? 1.3 : 1;
 
+            const WEAPONS = { blaster: 'Đạn thường', shock: 'Xung kích', cluster: 'Đạn chùm', laser: 'Laser', chain: 'Sét chuỗi' };
+            let weapon = 'blaster', bolts = [];
+            const power = () => curShip().dmg * (1 + save.upgDmg * 0.14) * (1 + (perks.power || 0) * 0.25);
+
+            function hitEnemy(e, d) { e.hp -= d; if (e.hp <= 0) killEnemy(e); }
+            function hitBoss(d) {
+                boss.hp -= d; boss.flash = 0.06; ultiCharge = Math.min(100, ultiCharge + d * 0.3);
+                if (boss.hp <= 0) killBoss();
+            }
+
+            function weaponTick(dt) {
+                bolts.forEach(b => b.life -= dt);
+                bolts = bolts.filter(b => b.life > 0);
+                // đạn chùm: nổ khi trúng hoặc hết ngòi
+                bullets.filter(b => b.fuse !== undefined).forEach(b => {
+                    b.fuse -= dt;
+                    if (b.fuse > 0 && b.pierce > 0) return;
+                    const n = 6 + wLv * 2;
+                    for (let i = 0; i < n; i++) {
+                        const a = i / n * Math.PI * 2;
+                        bullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, dmg: b.dmg * 0.4, pierce: 1, c: '#fb923c', hit: new Set(b.hit) });
+                    }
+                    rings.push({ x: b.x, y: b.y, r: 8, life: 0.3, c: '#fb923c' });
+                    bullets.splice(bullets.indexOf(b), 1);
+                });
+                // sóng xung kích lan rộng và quét đạn địch
+                bullets.filter(b => b.wave).forEach(w => {
+                    w.rad = Math.min(70 + wLv * 18, w.rad + 130 * dt);
+                    eBullets = eBullets.filter(eb => Math.abs(eb.x - w.x) > w.rad || Math.abs(eb.y - w.y) > 16);
+                });
+                if (weapon === 'laser') {
+                    const half = 8 + wLv * 4, dps = power() * (3 + wLv * 0.9 + rLv * 0.5);
+                    enemies.filter(e => e.y < player.y && Math.abs(e.x - player.x) < half + 14).forEach(e => hitEnemy(e, dps * dt));
+                    if (boss && boss.y < player.y && Math.abs(boss.x - player.x) < boss.w / 2 + half) hitBoss(dps * dt);
+                }
+            }
+
+            function zap() {
+                const targets = enemies.filter(e => e.y > 0);
+                if (boss && boss.y > 0) targets.push(boss);
+                let from = player;
+                for (let i = 0; i <= wLv && targets.length; i++) {
+                    const dist = t => Math.hypot(t.x - from.x, t.y - from.y);
+                    targets.sort((a, b) => dist(a) - dist(b));
+                    if (i && dist(targets[0]) > 200) break;
+                    const t = targets.shift();
+                    bolts.push({ x1: from.x, y1: from.y, x2: t.x, y2: t.y, life: 0.12 });
+                    from = { x: t.x, y: t.y };
+                    if (t === boss) hitBoss(power() * 1.8); else hitEnemy(t, power() * 1.8);
+                }
+                if (from !== player) audio.shoot();
+            }
+
+            function drawWeapons() {
+                if (weapon === 'laser' && state === 'PLAYING') {
+                    const half = 8 + wLv * 4 + Math.random() * 2;
+                    ctx.globalAlpha = 0.35; ctx.fillStyle = '#f472b6'; ctx.fillRect(player.x - half, 0, half * 2, player.y - 24);
+                    ctx.globalAlpha = 1; ctx.fillStyle = '#fff'; ctx.fillRect(player.x - half / 3, 0, half / 1.5, player.y - 24);
+                }
+                ctx.strokeStyle = '#a5f3fc'; ctx.lineWidth = 2.5;
+                bolts.forEach(b => {
+                    ctx.beginPath(); ctx.moveTo(b.x1, b.y1);
+                    ctx.lineTo((b.x1 + b.x2) / 2 + (Math.random() - 0.5) * 30, (b.y1 + b.y2) / 2 + (Math.random() - 0.5) * 30);
+                    ctx.lineTo(b.x2, b.y2); ctx.stroke();
+                });
+                bullets.forEach(b => {
+                    ctx.fillStyle = ctx.strokeStyle = b.c;
+                    if (b.wave) {
+                        ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(b.x, b.y + b.rad, b.rad * 1.4, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke();
+                    } else if (b.fuse !== undefined) {
+                        ctx.beginPath(); ctx.arc(b.x, b.y, 8, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.beginPath(); ctx.ellipse(b.x, b.y, 3.5, 11, Math.atan2(b.vx, -b.vy), 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#fff'; ctx.fillRect(b.x - 1, b.y - 4, 2, 8);
+                    }
+                });
+            }
+
             function renderModes() {
                 const make = (parent, label, active, locked, onPick) => {
                     const b = document.createElement('button');
@@ -892,6 +972,9 @@
                 };
                 const modes = document.getElementById('modeRow'), stages = document.getElementById('stageRow');
                 modes.innerHTML = ''; stages.innerHTML = '';
+                const arms = document.getElementById('weaponRow');
+                arms.innerHTML = '';
+                Object.entries(WEAPONS).forEach(([id, name]) => make(arms, name, save.weapon === id, false, () => save.weapon = id));
                 Object.entries(MODES).forEach(([id, m]) => make(modes, m[0], save.mode === id, false, () => save.mode = id));
                 if (save.mode === 'campaign') STAGES.forEach((st, i) => make(stages, i < save.unlocked ? `${i + 1}. ${st.name}` : '🔒', i === stageIdx(), i >= save.unlocked, () => save.stage = i));
                 document.getElementById('modeDesc').textContent = `${MODES[save.mode][1]} Kỷ lục: ${save.best[save.mode] || 0}`;
@@ -956,7 +1039,7 @@
                 audio.unlock();
                 const s = curShip();
                 score = 0; runCoins = 0; wave = 1; nextBoss = { endless: 1200, hardcore: 900, rush: 0, timed: Infinity }[save.mode];
-                winT = 0; timeLeft = 120; midPicked = false;
+                winT = 0; timeLeft = 120; weapon = save.weapon; bolts = []; midPicked = false;
                 if (save.mode === 'campaign') { wave = stageIdx() + 1; nextBoss = wave * 30 * (18 + stageIdx() * 3); }
                 document.getElementById('game-container').style.background = save.mode === 'campaign' ? `radial-gradient(circle at 50% 25%, ${STAGES[stageIdx()].bg}, #02030a 100%)` : ''; shake = 0; boss = null;
                 bullets = []; eBullets = []; enemies = []; orbs = []; powerups = []; particles = []; texts = [];
@@ -1024,7 +1107,7 @@
                 save.bestCombo = Math.max(save.bestCombo, combo);
                 score += 30 * wave * mult(); ultiCharge = Math.min(100, ultiCharge + 9);
                 orbs.push({ x: e.x, y: e.y, vy: 70, val: 5 });
-                if (Math.random() < 0.2) powerups.push({ x: e.x, y: e.y, type: Math.random() < 0.1 ? 'h' : ['w', 'r', 's'][Math.floor(Math.random() * 3)] });
+                if (Math.random() < 0.24) powerups.push({ x: e.x, y: e.y, type: Math.random() < 0.1 ? 'h' : ['w', 'r', 's', 'g'][Math.floor(Math.random() * 4)] });
                 burst(e.x, e.y, e.c, 14); audio.boom();
                 rings.push({ x: e.x, y: e.y, r: 8, life: 0.35, c: e.c });
             }
@@ -1044,6 +1127,15 @@
                 const s = curShip(), dmg = s.dmg * (1 + save.upgDmg * 0.14) * (1 + (perks.power || 0) * 0.25);
                 for (let d = 1; d <= (perks.drone || 0); d++) [-1, 1].forEach(side => bullets.push({ x: player.x + side * d * 34, y: player.y, vx: 0, vy: -640, dmg: dmg * 0.4, pierce: 1, c: '#67e8f9', hit: new Set() }));
                 const spd = 680 + (rLv - 1) * 140;
+                if (weapon === 'laser') return;
+                if (weapon === 'chain') return zap();
+                if (weapon === 'shock' || weapon === 'cluster') {
+                    const shell = { x: player.x, y: player.y - 30, vx: 0, hit: new Set() };
+                    bullets.push(weapon === 'shock'
+                        ? { ...shell, vy: -460, dmg: dmg * 2, pierce: 999, c: '#38bdf8', wave: true, rad: 24 }
+                        : { ...shell, vy: -520, dmg: dmg * 1.8, pierce: 1, c: '#fb923c', fuse: 0.6 });
+                    return audio.shoot();
+                }
                 const cols = Math.min(5, s.spread + wLv - 1);
                 for (let i = 0; i < cols; i++) {
                     const off = (i - (cols - 1) / 2) * 0.14;
@@ -1103,7 +1195,7 @@
                 player.y = Math.max(66, Math.min(H - 36, player.y));
 
                 shootT -= dt;
-                if (shootT <= 0) { fire(); shootT = Math.max(0.09, s.fire - (rLv - 1) * 0.02); }
+                if (shootT <= 0) { fire(); shootT = Math.max(0.09, s.fire - (rLv - 1) * 0.02) * ({ shock: 3, cluster: 3, chain: 1.8 }[weapon] || 1); }
 
                 if (!boss && !pickT && !winT && score >= nextBoss) {
                     if (!warnT) { warnT = 2.2; audio.siren(); }
@@ -1122,6 +1214,7 @@
                 }
 
                 updateExtras(dt);
+                weaponTick(dt);
                 if (winT > 0 && (winT -= dt) <= 0) { winT = 0; finish(true, stageIdx() === STAGES.length - 1 ? 'PHÁ ĐẢO!' : 'QUA MÀN!'); return; }
                 if (save.mode === 'timed' && (timeLeft -= dt) <= 0) { finish(false, 'HẾT GIỜ'); return; }
                 const half = save.mode === 'timed' ? timeLeft < 60 : save.mode === 'campaign' && score >= nextBoss / 2;
@@ -1160,7 +1253,7 @@
                     }
                     if (Math.hypot(e.x - player.x, e.y - player.y) < 30) { enemies.splice(i, 1); hurt(); continue; }
                     for (const b of bullets) {
-                        if (b.pierce > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < 24) {
+                        if (b.pierce > 0 && !b.hit.has(e) && (b.wave ? Math.abs(b.x - e.x) < b.rad + 14 && Math.abs(b.y - e.y) < 22 : Math.hypot(b.x - e.x, b.y - e.y) < 24)) {
                             b.hit.add(e); b.pierce--; e.hp -= b.dmg;
                             if (e.hp <= 0) { killEnemy(e); break; }
                         }
@@ -1182,7 +1275,7 @@
                         }
                     }
                     for (const b of bullets) {
-                        if (b.pierce > 0 && !b.hit.has(boss) && Math.abs(b.x - boss.x) < boss.w / 2 && Math.abs(b.y - boss.y) < boss.h / 2) {
+                        if (b.pierce > 0 && !b.hit.has(boss) && Math.abs(b.x - boss.x) < boss.w / 2 + (b.rad || 0) && Math.abs(b.y - boss.y) < boss.h / 2) {
                             b.hit.add(boss); b.pierce--; boss.hp -= b.dmg; boss.flash = 0.06;
                             ultiCharge = Math.min(100, ultiCharge + 0.6);
                             if (boss.hp <= 0) { killBoss(); break; }
@@ -1210,8 +1303,12 @@
                         if (p.type === 'r') rLv = Math.min(3, rLv + 1);
                         audio.power();
                         if (p.type === 's') shield = true;
+                        if (p.type === 'g') {
+                            const others = Object.keys(WEAPONS).filter(k => k !== weapon);
+                            weapon = others[Math.floor(Math.random() * others.length)];
+                        }
                         if (p.type === 'h') player.hp = Math.min(player.maxHp, player.hp + 1);
-                        floatText(player.x, player.y - 26, { w: 'THÊM TIA!', r: 'BẮN NHANH!', s: 'KHIÊN!', h: '+1 MÁU!' }[p.type], '#00f5ff');
+                        floatText(player.x, player.y - 26, { w: 'THÊM TIA!', r: 'BẮN NHANH!', s: 'KHIÊN!', h: '+1 MÁU!', g: WEAPONS[weapon].toUpperCase() + '!' }[p.type], '#00f5ff');
                         powerups.splice(i, 1);
                     }
                 }
@@ -1241,7 +1338,7 @@
                     ctx.restore();
                 }
 
-                bullets.forEach(b => { ctx.fillStyle = b.c; ctx.fillRect(b.x - 2.5, b.y - 10, 5, 20); });
+                drawWeapons();
                 eBullets.forEach(eb => { ctx.fillStyle = eb.c; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); });
                 enemies.forEach(drawEnemy);
                 rings.forEach(r => { ctx.globalAlpha = Math.min(1, r.life * 2); ctx.strokeStyle = r.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
@@ -1257,7 +1354,7 @@
                 orbs.forEach(o => { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(o.x, o.y, 6.5, 0, Math.PI * 2); ctx.fill(); });
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 14px system-ui'; ctx.lineWidth = 2;
                 powerups.forEach(p => {
-                    const [ch, col] = { w: ['W', '#00f5ff'], r: ['R', '#fde047'], s: ['S', '#38bdf8'], h: ['♥', '#ff2d78'] }[p.type];
+                    const [ch, col] = { w: ['W', '#00f5ff'], r: ['R', '#fde047'], s: ['S', '#38bdf8'], h: ['♥', '#ff2d78'], g: ['G', '#34d399'] }[p.type];
                     ctx.strokeStyle = ctx.fillStyle = col;
                     ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.stroke();
                     ctx.fillText(ch, p.x, p.y);
