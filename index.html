@@ -5,7 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>CHIẾN CƠ NEON — Hangar v4</title>
+    <title>CHIẾN CƠ NEON — Hangar v7</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="theme-color" content="#040714">
     <style>
         *,
         *::before,
@@ -549,12 +552,11 @@
         <div id="startScreen" class="overlay">
             <div class="card">
                 <div class="game-title">CHIẾN CƠ NEON</div>
-                <div class="subtitle">Hangar 4 chiến cơ • 2 chế độ • Thành tựu</div>
+                <div class="subtitle">4 chiến cơ • 8 màn • 5 chế độ</div>
 
-                <div class="mode-switch">
-                    <button id="modeCampaign" class="mode-btn active">CHIẾN DỊCH (BOSS)</button>
-                    <button id="modeEndless" class="mode-btn">VÔ TẬN (ENDLESS)</button>
-                </div>
+                <div id="modeRow" class="mode-switch"></div>
+                <div id="modeDesc" class="hint" style="margin:0 0 10px"></div>
+                <div id="stageRow" class="upgrade-row" style="grid-template-columns:repeat(4,1fr)"></div>
 
                 <div id="shipGrid" class="ship-grid"></div>
 
@@ -565,13 +567,21 @@
                 </div>
 
                 <div class="ach-box">
-                    <div><b>Thành tựu</b> (<span id="achCount">0/4</span>)</div>
+                    <div><b>Thành tựu</b> (<span id="achCount">0/7</span>)</div>
                     <div id="achList" class="ach-list"></div>
                 </div>
 
                 <button id="startBtn" class="btn-neon">Xuất kích</button>
-                <div class="hint">Kéo chuột/chạm hoặc WASD • <b>E</b>: Dash • <b>Shift</b>: Ulti • <b>P</b>: Tạm dừng
+                <div class="hint">Kéo chuột/chạm hoặc WASD • <b>E/Space</b>: Dash • <b>Shift</b>: Ulti • <b>P/Esc</b>: Tạm dừng
                 </div>
+            </div>
+        </div>
+
+        <div id="pickScreen" class="overlay hidden">
+            <div class="card">
+                <div class="game-title" style="font-size:28px;">CHỌN NÂNG CẤP</div>
+                <div class="subtitle">Có hiệu lực đến hết lượt chơi</div>
+                <div id="pickList"></div>
             </div>
         </div>
 
@@ -586,7 +596,7 @@
 
         <div id="gameOverScreen" class="overlay hidden">
             <div class="card">
-                <div class="game-title" style="font-size:34px;">THẤT BẠI</div>
+                <div id="overTitle" class="game-title" style="font-size:34px;">THẤT BẠI</div>
                 <div class="subtitle" id="summaryText"></div>
                 <button id="retryBtn" class="btn-neon">Chơi lại</button>
                 <button id="hangarOverBtn" class="btn-secondary">Hangar & Nâng cấp</button>
@@ -609,18 +619,21 @@
                 { id: 'boss1', label: 'Hạ 1 Trùm', check: s => s.bossKills >= 1 },
                 { id: 's1000', label: '1.000 Điểm', check: s => s.high >= 1000 },
                 { id: 'upg3', label: 'Nâng cấp Lv.3+', check: s => s.upgDmg >= 2 || s.upgHp >= 2 || s.upgMagnet >= 2 },
-                { id: 'rich', label: '500 Xu', check: s => s.coins >= 500 }
+                { id: 'rich', label: '500 Xu', check: s => s.coins >= 500 },
+                { id: 'combo', label: 'Combo x25', check: s => s.bestCombo >= 25 },
+                { id: 'wave5', label: 'Đạt Cấp 5', check: s => s.bestWave >= 5 },
+                { id: 'boss5', label: 'Hạ 5 Trùm', check: s => s.bossKills >= 5 }
             ];
 
             const SAVE_KEY = 'chien_co_neon_save_v4';
             const save = (() => {
                 try {
                     return Object.assign(
-                        { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0 },
+                        { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {} },
                         JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
                     );
                 } catch {
-                    return { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0 };
+                    return { high: 0, coins: 0, bossKills: 0, shipId: 'zeph', mode: 'campaign', upgDmg: 0, upgHp: 0, upgMagnet: 0, bestCombo: 0, bestWave: 1, sound: true, unlocked: 1, stage: 0, best: {} };
                 }
             })();
             const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { } };
@@ -630,7 +643,7 @@
             let W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
 
             const audio = (() => {
-                let ctxA = null, on = true;
+                let ctxA = null, on = save.sound;
                 const unlock = () => {
                     try {
                         const C = AudioContext || webkitAudioContext;
@@ -648,10 +661,14 @@
                 };
                 return {
                     unlock,
-                    toggle: () => (on = !on),
+                    toggle: () => { on = !on; save.sound = on; persist(); return on; },
                     shoot: () => tone('triangle', 680, 220, 0.06, 0.04),
                     boom: () => tone('sawtooth', 160, 36, 0.22, 0.1),
-                    ulti: () => tone('sine', 220, 980, 0.35, 0.12)
+                    ulti: () => tone('sine', 220, 980, 0.35, 0.12),
+                    coin: () => tone('square', 900, 1400, 0.07, 0.03),
+                    power: () => tone('sine', 440, 1100, 0.18, 0.08),
+                    siren: () => tone('sawtooth', 620, 310, 0.45, 0.07),
+                    note: (f, v) => tone('triangle', f, f * 0.98, 0.18, v)
                 };
             })();
 
@@ -716,9 +733,183 @@
                 c.shadowBlur = 0;
             }
 
+            // Mô hình trùm: pts là nửa thân phải (mũi hướng xuống), tự đối xứng sang trái
+            const BOSSES = [
+                { name: 'HẮC ƯNG', color: '#ff2d78', hpK: 1, spdK: 1.25, attacks: ['fan', 'aim', 'fan'],
+                  pts: [[0, 46], [10, 18], [30, 10], [74, -26], [62, -32], [28, -16], [16, -34], [0, -24]],
+                  engines: [[-14, -30], [14, -30]], guns: [[-36, -2], [36, -2]] },
+                { name: 'PHÁO ĐÀI', color: '#f59e0b', hpK: 1.35, spdK: 0.7, attacks: ['twin', 'ring', 'twin'],
+                  pts: [[0, 30], [16, 34], [24, 18], [50, 20], [54, 36], [68, 36], [74, -8], [46, -20], [30, -36], [0, -28]],
+                  engines: [[-40, -28], [0, -30], [40, -28]], guns: [[-60, 32], [60, 32]] },
+                { name: 'BÓNG MA', color: '#a855f7', hpK: 1.15, spdK: 1, attacks: ['spiral', 'aim', 'ring'],
+                  pts: [[0, 18], [14, 40], [26, 6], [48, 2], [72, 30], [68, -10], [36, -34], [20, -18], [0, -36]],
+                  engines: [[-30, -30], [30, -30]], guns: [[-70, 24], [70, 24]] }
+            ];
+
+            function drawBoss(b) {
+                const m = BOSSES[b.kind], k = b.w / 144, rage = b.hp < b.maxHp / 2, col = rage ? '#ff3b3b' : m.color;
+                ctx.save(); ctx.translate(b.x, b.y); ctx.scale(k, k);
+                ctx.fillStyle = col;
+                m.engines.forEach(([x, y]) => {
+                    ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x, y - 16 - Math.random() * 10); ctx.lineTo(x + 6, y); ctx.fill();
+                });
+                const hull = () => {
+                    ctx.beginPath();
+                    m.pts.forEach(([x, y]) => ctx.lineTo(x, y));
+                    [...m.pts].reverse().forEach(([x, y]) => ctx.lineTo(-x, y));
+                    ctx.closePath();
+                };
+                hull();
+                ctx.fillStyle = b.flash > 0 ? '#fecdd3' : '#160b1f'; ctx.strokeStyle = col; ctx.lineWidth = 3;
+                ctx.shadowColor = col; ctx.shadowBlur = 18; ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+                ctx.save(); ctx.scale(0.55, 0.55); hull(); ctx.globalAlpha = 0.5; ctx.stroke(); ctx.restore();
+                ctx.fillStyle = '#e2e8f0';
+                m.guns.forEach(([x, y]) => ctx.fillRect(x - 3, y - 8, 6, 16));
+                ctx.fillStyle = rage ? '#fff' : '#facc15';
+                ctx.beginPath(); ctx.arc(0, -2, 9 + Math.sin(performance.now() / 120) * 2, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+
+            function bossAttack(rage) {
+                const m = BOSSES[boss.kind], k = boss.w / 144;
+                const shot = (x, y, a, v, c) => eBullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c });
+                const aim = (x, y) => Math.atan2(player.y - y, player.x - x);
+                const type = m.attacks[boss.phase];
+                if (type === 'fan') {
+                    for (let i = -3; i <= 3; i++) shot(boss.x, boss.y + 40 * k, Math.PI / 2 + i * 0.19, 250, m.color);
+                } else if (type === 'aim') {
+                    m.guns.forEach(([gx, gy]) => {
+                        const x = boss.x + gx * k, y = boss.y + gy * k;
+                        shot(x, y, aim(x, y), 290, '#38bdf8');
+                    });
+                } else if (type === 'twin') {
+                    m.guns.forEach(([gx, gy]) => [-0.16, 0, 0.16].forEach(d => shot(boss.x + gx * k, boss.y + gy * k, Math.PI / 2 + d, 225, m.color)));
+                } else {
+                    const n = type === 'spiral' ? 8 : rage ? 14 : 11;
+                    boss.spin += type === 'spiral' ? 0.35 : 0;
+                    for (let i = 0; i < n; i++) shot(boss.x, boss.y, boss.spin + i / n * Math.PI * 2, 185, type === 'spiral' ? m.color : '#facc15');
+                }
+            }
+
+            let rings = [], perks = {}, bossN = 0, pickT = 0, missileT = 0, regenT = 0, beatT = 0, beat = 0;
+            const PERKS = [
+                { id: 'missile', name: '🚀 Tên lửa đuổi', desc: 'Tự bắn tên lửa tìm mục tiêu', max: 3 },
+                { id: 'drone', name: '🛰 Drone hỗ trợ', desc: 'Thêm một cặp drone bắn cùng', max: 2 },
+                { id: 'regen', name: '🛡 Khiên tự hồi', desc: 'Định kỳ tạo lại khiên', max: 2 },
+                { id: 'power', name: '🔥 Quá tải', desc: '+25% sát thương', max: 4 },
+                { id: 'armor', name: '❤ Gia cố', desc: '+1 máu tối đa và hồi đầy', max: 3 }
+            ];
+
+            function openPick() {
+                state = 'PICK'; drag = false;
+                for (const k in keys) keys[k] = false;
+                const pool = PERKS.filter(p => (perks[p.id] || 0) < p.max && !(p.id === 'armor' && save.mode === 'hardcore')).sort(() => Math.random() - 0.5).slice(0, 3);
+                const list = document.getElementById('pickList');
+                list.innerHTML = '';
+                if (!pool.length) { state = 'PLAYING'; return; }
+                pool.forEach(p => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-secondary';
+                    btn.textContent = `${p.name} — ${p.desc}`;
+                    const openedAt = performance.now();
+                    btn.onclick = () => {
+                        if (performance.now() - openedAt < 500) return; // tránh bấm nhầm
+                        perks[p.id] = (perks[p.id] || 0) + 1;
+                        if (p.id === 'armor') { player.maxHp++; player.hp = player.maxHp; }
+                        invuln = 1.5; state = 'PLAYING'; showScreen('PLAYING'); syncHud();
+                    };
+                    list.appendChild(btn);
+                });
+                showScreen('PICK');
+            }
+
+            function updateExtras(dt) {
+                if (perks.missile && (missileT -= dt) <= 0) {
+                    missileT = 1.6 - perks.missile * 0.3;
+                    bullets.push({ x: player.x, y: player.y, vx: 0, vy: -420, dmg: 2.5, pierce: 1, c: '#fb923c', hit: new Set(), homing: true });
+                }
+                bullets.forEach(b => {
+                    if (!b.homing) return;
+                    let t = boss, best = boss ? Math.hypot(boss.x - b.x, boss.y - b.y) : 1e9;
+                    enemies.forEach(e => { const d = Math.hypot(e.x - b.x, e.y - b.y); if (d < best) { best = d; t = e; } });
+                    if (!t) return;
+                    const a = Math.atan2(t.y - b.y, t.x - b.x);
+                    b.vx += (Math.cos(a) * 520 - b.vx) * dt * 6; b.vy += (Math.sin(a) * 520 - b.vy) * dt * 6;
+                });
+                if (perks.regen && !shield && (regenT -= dt) <= 0) { shield = true; regenT = 18 - perks.regen * 5; }
+                if ((beatT -= dt) <= 0) {
+                    beatT = boss ? 0.17 : 0.24;
+                    const seq = boss ? [98, 98, 117, 98, 131, 98, 117, 87] : [110, 0, 165, 0, 131, 0, 147, 165];
+                    const f = seq[beat++ % seq.length];
+                    if (f) audio.note(f, 0.035);
+                }
+            }
+
+            function drawEnemy(e) {
+                const shape = {
+                    scout: [[0, 18], [5, 2], [19, -8], [6, -8], [0, -15]],
+                    tank: [[0, 17], [10, 14], [21, 2], [21, -12], [9, -10], [6, -17], [0, -17]],
+                    kamikaze: [[0, 22], [6, -2], [15, -17], [3, -9], [0, -13]],
+                    meteor: [[0, 19], [14, 12], [19, -3], [11, -16], [0, -13]]
+                }[e.type];
+                ctx.save(); ctx.translate(e.x, e.y);
+                if (e.type === 'kamikaze') ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x) - Math.PI / 2);
+                ctx.beginPath();
+                shape.forEach(([x, y]) => ctx.lineTo(x, y));
+                [...shape].reverse().forEach(([x, y]) => ctx.lineTo(-x, y));
+                ctx.closePath();
+                ctx.fillStyle = '#0f172a'; ctx.strokeStyle = e.c; ctx.lineWidth = 2.2; ctx.fill(); ctx.stroke();
+                ctx.fillStyle = e.c; ctx.fillRect(-3, -4, 6, 8);
+                ctx.restore();
+            }
+
+            const MODES = {
+                campaign: ['CHIẾN DỊCH', '8 màn, mở khóa lần lượt. Hạ trùm để qua màn.'],
+                endless: ['VÔ TẬN', 'Sống càng lâu càng tốt, trùm xuất hiện định kỳ.'],
+                rush: ['SĂN TRÙM', 'Đấu trùm liên tiếp, chọn nâng cấp sau mỗi trận.'],
+                timed: ['TÍNH GIỜ', 'Ghi điểm nhiều nhất trong 120 giây.'],
+                hardcore: ['SINH TỬ', 'Chỉ 1 máu, địch nhanh hơn, xu nhân đôi.']
+            };
+            // tên, màu nền, hệ số tốc độ, trùm, có thiên thạch
+            const STAGES = [
+                ['Quỹ Đạo', '#0c1438', 1, 0, false], ['Vành Đai Đá', '#2a1c12', 1, 1, true],
+                ['Tinh Vân Tím', '#24103d', 1.05, 2, false], ['Biển Băng', '#0a2c3d', 1.12, 0, false],
+                ['Lò Lửa', '#3a0f12', 1.15, 1, true], ['Vực Tối', '#0b0b12', 1.2, 2, false],
+                ['Bão Thiên Thạch', '#1d2410', 1.25, 0, true], ['Sào Huyệt', '#3b0a2a', 1.32, 1, true]
+            ].map(([name, bg, spd, boss, meteor]) => ({ name, bg, spd, boss, meteor }));
+            let winT = 0, timeLeft = 0, midPicked = false;
+            const stageIdx = () => Math.min(save.stage, save.unlocked - 1, STAGES.length - 1);
+            const bossKind = () => save.mode === 'campaign' ? STAGES[stageIdx()].boss : bossN % BOSSES.length;
+            const speedK = () => save.mode === 'campaign' ? STAGES[stageIdx()].spd : save.mode === 'hardcore' ? 1.3 : 1;
+
+            function renderModes() {
+                const make = (parent, label, active, locked, onPick) => {
+                    const b = document.createElement('button');
+                    b.className = 'mode-btn' + (active ? ' active' : '');
+                    b.textContent = label; b.disabled = locked; b.style.opacity = locked ? 0.4 : 1;
+                    b.onclick = () => { onPick(); persist(); renderHangar(); };
+                    parent.appendChild(b);
+                };
+                const modes = document.getElementById('modeRow'), stages = document.getElementById('stageRow');
+                modes.innerHTML = ''; stages.innerHTML = '';
+                Object.entries(MODES).forEach(([id, m]) => make(modes, m[0], save.mode === id, false, () => save.mode = id));
+                if (save.mode === 'campaign') STAGES.forEach((st, i) => make(stages, i < save.unlocked ? `${i + 1}. ${st.name}` : '🔒', i === stageIdx(), i >= save.unlocked, () => save.stage = i));
+                document.getElementById('modeDesc').textContent = `${MODES[save.mode][1]} Kỷ lục: ${save.best[save.mode] || 0}`;
+            }
+
+            function finish(win, title) {
+                const earned = runCoins, cleared = stageIdx();
+                if (win) { save.unlocked = Math.min(STAGES.length, Math.max(save.unlocked, cleared + 2)); save.stage = Math.min(STAGES.length - 1, cleared + 1); }
+                bankRun();
+                state = 'GAMEOVER';
+                document.getElementById('overTitle').textContent = title;
+                document.getElementById('retryBtn').textContent = win && cleared < STAGES.length - 1 ? 'Màn tiếp theo' : 'Chơi lại';
+                document.getElementById('summaryText').textContent = `Điểm: ${score} • Kỷ lục chế độ: ${save.best[save.mode]} • +${earned} Xu`;
+                showScreen('GAMEOVER');
+            }
+
             function renderHangar() {
-                document.getElementById('modeCampaign').classList.toggle('active', save.mode === 'campaign');
-                document.getElementById('modeEndless').classList.toggle('active', save.mode === 'endless');
+                renderModes();
 
                 const grid = document.getElementById('shipGrid');
                 grid.innerHTML = SHIPS.map(s => `
@@ -738,6 +929,7 @@
                 const bindUpg = (id, key, label) => {
                     const btn = document.getElementById(id), lv = save[key], cost = upgCost(lv);
                     btn.textContent = `${label} Lv.${lv + 1} (${lv >= 5 ? 'MAX' : cost + ' xu'})`;
+                    if (lv >= 5) btn.textContent = `${label} MAX`;
                     btn.disabled = save.coins < cost || lv >= 5;
                     btn.onclick = () => { if (save.coins >= cost && lv < 5) { save.coins -= cost; save[key]++; persist(); renderHangar(); } };
                 };
@@ -751,23 +943,28 @@
             }
 
             function showScreen(name) {
-                ['startScreen', 'pauseScreen', 'gameOverScreen'].forEach(id => document.getElementById(id).classList.add('hidden'));
+                ['startScreen', 'pauseScreen', 'gameOverScreen', 'pickScreen'].forEach(id => document.getElementById(id).classList.add('hidden'));
                 document.getElementById('hud').classList.toggle('hidden', name !== 'PLAYING' && name !== 'PAUSED');
                 document.getElementById('skill-bar').classList.toggle('hidden', name !== 'PLAYING');
                 if (name === 'START') { renderHangar(); document.getElementById('startScreen').classList.remove('hidden'); }
                 if (name === 'PAUSED') document.getElementById('pauseScreen').classList.remove('hidden');
+                if (name === 'PICK') document.getElementById('pickScreen').classList.remove('hidden');
                 if (name === 'GAMEOVER') document.getElementById('gameOverScreen').classList.remove('hidden');
             }
 
             function startRun() {
                 audio.unlock();
                 const s = curShip();
-                score = 0; runCoins = 0; wave = 1; nextBoss = 500; shake = 0; boss = null;
+                score = 0; runCoins = 0; wave = 1; nextBoss = { endless: 1200, hardcore: 900, rush: 0, timed: Infinity }[save.mode];
+                winT = 0; timeLeft = 120; midPicked = false;
+                if (save.mode === 'campaign') { wave = stageIdx() + 1; nextBoss = wave * 30 * (18 + stageIdx() * 3); }
+                document.getElementById('game-container').style.background = save.mode === 'campaign' ? `radial-gradient(circle at 50% 25%, ${STAGES[stageIdx()].bg}, #02030a 100%)` : ''; shake = 0; boss = null;
                 bullets = []; eBullets = []; enemies = []; orbs = []; powerups = []; particles = []; texts = [];
-                dashCd = 0; ultiCharge = 40; invuln = 1.4; shield = false; wLv = 1; rLv = 1;
+                dashCd = 0; ultiCharge = 40; invuln = 1.4; shield = false; wLv = 1; rLv = 1; combo = 0; comboT = 0; warnT = 0; rings = []; perks = {}; bossN = 0; pickT = 0; missileT = 0; regenT = 0; hudKey = '';
                 player.x = W / 2; player.y = H - 120;
-                player.maxHp = s.hp + save.upgHp; player.hp = player.maxHp;
-                document.getElementById('modePill').textContent = save.mode === 'endless' ? 'VÔ TẬN (ENDLESS)' : 'CHIẾN DỊCH (BOSS)';
+                player.maxHp = s.hp + save.upgHp; if (save.mode === 'hardcore') player.maxHp = 1;
+                player.hp = player.maxHp;
+                document.getElementById('modePill').textContent = save.mode === 'campaign' ? `MÀN ${stageIdx() + 1}: ${STAGES[stageIdx()].name}` : MODES[save.mode][0];
                 state = 'PLAYING';
                 showScreen('PLAYING');
                 syncHud();
@@ -776,7 +973,13 @@
             function triggerDash() {
                 if (state !== 'PLAYING' || dashCd > 0) return;
                 dashCd = 2.6; invuln = Math.max(invuln, 0.55);
-                player.y = Math.max(70, player.y - 54);
+                const hx = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
+                let hy = (keys['ArrowDown'] || keys['KeyS'] ? 1 : 0) - (keys['ArrowUp'] || keys['KeyW'] ? 1 : 0);
+                if (!hx && !hy) hy = -1;
+                const len = Math.hypot(hx, hy);
+                player.x = Math.max(24, Math.min(W - 24, player.x + hx / len * 90));
+                player.y = Math.max(66, Math.min(H - 36, player.y + hy / len * 90));
+                drag = false;
                 burst(player.x, player.y, curShip().color, 16);
                 floatText(player.x, player.y - 24, 'DASH!', curShip().color);
             }
@@ -786,7 +989,8 @@
                 ultiCharge = 0; shake = 18; audio.ulti();
                 eBullets = [];
                 enemies.forEach(e => { e.hp -= 6; burst(e.x, e.y, '#ff2d78', 10); });
-                if (boss) { boss.hp -= 28; burst(boss.x, boss.y, '#facc15', 24); }
+                enemies.filter(e => e.hp <= 0).forEach(killEnemy);
+                if (boss) { boss.hp -= 28; burst(boss.x, boss.y, '#facc15', 24); if (boss.hp <= 0) killBoss(); }
                 burst(player.x, player.y, '#00f5ff', 36);
                 floatText(W / 2, H * 0.45, 'SIÊU XUNG KÍCH!', '#ff2d78');
             }
@@ -799,8 +1003,46 @@
             }
             function floatText(x, y, t, c) { texts.push({ x, y, t, c, life: 0.85 }); }
 
+            let warnT = 0, combo = 0, comboT = 0, hudKey = '';
+            const mult = () => 1 + Math.min(4, Math.floor(combo / 10));
+
+            function bankRun() {
+                save.high = Math.max(save.high, score);
+                save.best[save.mode] = Math.max(save.best[save.mode] || 0, score);
+                save.coins += runCoins; runCoins = 0;
+                persist();
+            }
+            function setPaused(p) {
+                if (p && state === 'PLAYING') { state = 'PAUSED'; drag = false; showScreen('PAUSED'); }
+                else if (!p && state === 'PAUSED') { state = 'PLAYING'; showScreen('PLAYING'); }
+            }
+            function killEnemy(e) {
+                const i = enemies.indexOf(e);
+                if (i < 0) return;
+                enemies.splice(i, 1);
+                combo++; comboT = 3;
+                save.bestCombo = Math.max(save.bestCombo, combo);
+                score += 30 * wave * mult(); ultiCharge = Math.min(100, ultiCharge + 9);
+                orbs.push({ x: e.x, y: e.y, vy: 70, val: 5 });
+                if (Math.random() < 0.2) powerups.push({ x: e.x, y: e.y, type: Math.random() < 0.1 ? 'h' : ['w', 'r', 's'][Math.floor(Math.random() * 3)] });
+                burst(e.x, e.y, e.c, 14); audio.boom();
+                rings.push({ x: e.x, y: e.y, r: 8, life: 0.35, c: e.c });
+            }
+            function killBoss() {
+                score += 250 * wave; wave++; nextBoss = score + (save.mode === 'endless' ? 1800 : 500) + wave * 150; bossN++; pickT = 1.6;
+                if (save.mode === 'rush') { nextBoss = 0; player.hp = Math.min(player.maxHp, player.hp + 1); }
+                if (save.mode === 'campaign') { pickT = 0; winT = 1.8; nextBoss = Infinity; invuln = 4; }
+                rings.push({ x: boss.x, y: boss.y, r: 20, life: 0.8, c: '#facc15' }); shake = 22;
+                save.bossKills = (save.bossKills || 0) + 1;
+                persist();
+                orbs.push({ x: boss.x, y: boss.y, vy: 50, val: 25 });
+                powerups.push({ x: boss.x, y: boss.y, type: 'h' });
+                burst(boss.x, boss.y, '#facc15', 42); audio.boom(); boss = null; eBullets = [];
+            }
+
             function fire() {
-                const s = curShip(), dmg = s.dmg * (1 + save.upgDmg * 0.14);
+                const s = curShip(), dmg = s.dmg * (1 + save.upgDmg * 0.14) * (1 + (perks.power || 0) * 0.25);
+                for (let d = 1; d <= (perks.drone || 0); d++) [-1, 1].forEach(side => bullets.push({ x: player.x + side * d * 34, y: player.y, vx: 0, vy: -640, dmg: dmg * 0.4, pierce: 1, c: '#67e8f9', hit: new Set() }));
                 const spd = 680 + (rLv - 1) * 140;
                 const cols = Math.min(5, s.spread + wLv - 1);
                 for (let i = 0; i < cols; i++) {
@@ -813,15 +1055,10 @@
             function hurt() {
                 if (invuln > 0) return;
                 if (shield) { shield = false; invuln = 1.0; burst(player.x, player.y, '#00f5ff', 18); syncHud(); return; }
-                player.hp--; invuln = 1.7; shake = 12; audio.boom(); burst(player.x, player.y, '#ff2d78', 24);
+                player.hp--; combo = 0; invuln = 1.7; shake = 12; audio.boom(); burst(player.x, player.y, '#ff2d78', 24);
                 syncHud();
                 if (player.hp <= 0) {
-                    save.high = Math.max(save.high, score);
-                    save.coins += runCoins;
-                    persist();
-                    state = 'GAMEOVER';
-                    document.getElementById('summaryText').textContent = `Điểm: ${score} • Kỷ lục: ${save.high} • +${runCoins} Xu`;
-                    showScreen('GAMEOVER');
+                    finish(false, 'THẤT BẠI');
                 }
             }
 
@@ -830,16 +1067,19 @@
                 document.getElementById('highVal').textContent = Math.max(save.high, score);
                 document.getElementById('coinVal').textContent = save.coins + runCoins;
                 document.getElementById('waveVal').textContent = wave;
-                document.getElementById('livesBox').innerHTML = Array.from({ length: player.maxHp }, (_, i) =>
+                const key = player.hp + '/' + player.maxHp;
+                if (key !== hudKey) document.getElementById('livesBox').innerHTML = Array.from({ length: player.maxHp }, (_, i) =>
                     `<svg class="heart ${i < player.hp ? '' : 'lost'}" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54z"/></svg>`
                 ).join('');
+                hudKey = key;
+                if (save.mode === 'timed') document.getElementById('modePill').textContent = `TÍNH GIỜ • ${Math.ceil(timeLeft)}s`;
                 document.getElementById('dashCd').style.height = Math.min(100, (dashCd / 2.6) * 100) + '%';
                 document.getElementById('ultiCd').style.height = Math.max(0, (1 - ultiCharge / 100) * 100) + '%';
                 const bh = document.getElementById('boss-hud');
                 if (!boss) { bh.classList.add('hidden'); return; }
                 bh.classList.remove('hidden');
                 const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
-                document.getElementById('bossName').textContent = `TRÙM CẤP ${wave}`;
+                document.getElementById('bossName').textContent = `${BOSSES[boss.kind].name} • CẤP ${wave}` + (boss.hp < boss.maxHp / 2 ? ' • CUỒNG NỘ' : '');
                 document.getElementById('bossHpText').textContent = pct + '%';
                 document.getElementById('bossHpFill').style.width = pct + '%';
             }
@@ -853,6 +1093,8 @@
                 invuln = Math.max(0, invuln - dt);
                 dashCd = Math.max(0, dashCd - dt);
                 shake = Math.max(0, shake - dt * 35);
+                comboT -= dt; if (comboT <= 0) combo = 0;
+                save.bestWave = Math.max(save.bestWave, wave);
 
                 let mx = (keys['ArrowRight'] || keys['KeyD'] ? 1 : 0) - (keys['ArrowLeft'] || keys['KeyA'] ? 1 : 0);
                 let my = (keys['ArrowDown'] || keys['KeyS'] ? 1 : 0) - (keys['ArrowUp'] || keys['KeyW'] ? 1 : 0);
@@ -863,18 +1105,41 @@
                 shootT -= dt;
                 if (shootT <= 0) { fire(); shootT = Math.max(0.09, s.fire - (rLv - 1) * 0.02); }
 
-                if (save.mode === 'campaign' && !boss && score >= nextBoss) {
-                    boss = { x: W / 2, y: -70, ty: 125, w: Math.min(144, W * 0.36), h: 68, hp: 55 + wave * 35, maxHp: 55 + wave * 35, vx: 120 + wave * 12, t: 1.0, phase: 0 };
+                if (!boss && !pickT && !winT && score >= nextBoss) {
+                    if (!warnT) { warnT = 2.2; audio.siren(); }
+                    const beep = Math.ceil(warnT / 0.7);
+                    warnT -= dt;
+                    if (warnT > 0 && Math.ceil(warnT / 0.7) < beep) audio.siren();
+                    if (warnT <= 0) {
+                        warnT = 0;
+                        const kind = bossKind(), m = BOSSES[kind];
+                        const hp = Math.round((55 + wave * 35) * m.hpK);
+                        boss = { kind, x: W / 2, y: -70, ty: 135, w: Math.min(144, W * 0.36), h: 68, hp, maxHp: hp, vx: (120 + wave * 12) * m.spdK, t: 1.0, phase: 0, spin: 0 };
+                    }
                 }
-                if (save.mode === 'endless') {
+                if (['endless', 'hardcore', 'timed'].includes(save.mode)) {
                     wave = Math.max(1, 1 + Math.floor(score / 450));
                 }
 
+                updateExtras(dt);
+                if (winT > 0 && (winT -= dt) <= 0) { winT = 0; finish(true, stageIdx() === STAGES.length - 1 ? 'PHÁ ĐẢO!' : 'QUA MÀN!'); return; }
+                if (save.mode === 'timed' && (timeLeft -= dt) <= 0) { finish(false, 'HẾT GIỜ'); return; }
+                const half = save.mode === 'timed' ? timeLeft < 60 : save.mode === 'campaign' && score >= nextBoss / 2;
+                if (half && !midPicked && !boss) { midPicked = true; openPick(); return; }
+                if (boss) boss.flash = Math.max(0, (boss.flash || 0) - dt);
+                rings.forEach(r => { r.r += 160 * dt; r.life -= dt; });
+                rings = rings.filter(r => r.life > 0);
+                if (pickT > 0 && (pickT -= dt) <= 0) { pickT = 0; openPick(); return; }
                 spawnT -= dt;
-                if (spawnT <= 0 && !boss) {
+                if (spawnT <= 0 && !boss && !warnT && !winT && save.mode !== 'rush') {
                     const r = Math.random();
                     const type = r > 0.84 ? 'kamikaze' : r > 0.58 ? 'tank' : 'scout';
-                    enemies.push({ type, x: 32 + Math.random() * (W - 64), y: -36, hp: type === 'tank' ? 4 + wave : 1.5 + wave * 0.5, vy: type === 'kamikaze' ? 210 + wave * 14 : 110 + wave * 10, c: type === 'kamikaze' ? '#ff2d78' : type === 'tank' ? '#f59e0b' : '#38bdf8', t: 1.2 + Math.random() });
+                    const rock = save.mode === 'campaign' && STAGES[stageIdx()].meteor && Math.random() < 0.22;
+                    const zig = wave >= 2 && type === 'scout' && Math.random() < 0.4;
+                    enemies.push({ type, zig, age: Math.random() * 6, x: 32 + Math.random() * (W - 64), y: -36, hp: type === 'tank' ? 4 + wave : 1.5 + wave * 0.5, vy: type === 'kamikaze' ? 210 + wave * 14 : 110 + wave * 10, c: type === 'kamikaze' ? '#ff2d78' : type === 'tank' ? '#f59e0b' : zig ? '#a855f7' : '#38bdf8', t: 1.2 + Math.random() });
+                    const foe = enemies[enemies.length - 1];
+                    foe.vy *= speedK();
+                    if (rock) Object.assign(foe, { type: 'meteor', zig: false, c: '#a8a29e', hp: 5 + wave });
                     spawnT = Math.max(0.26, 0.95 - wave * 0.07);
                 }
 
@@ -889,19 +1154,15 @@
                         e.y += Math.sin(ang) * e.vy * dt;
                     } else {
                         e.y += e.vy * dt;
+                        if (e.zig) { e.age += dt; e.x = Math.max(20, Math.min(W - 20, e.x + Math.sin(e.age * 3) * 150 * dt)); }
                         e.t -= dt;
-                        if (e.t <= 0 && e.y > 30 && e.y < H * 0.65) { eBullets.push({ x: e.x, y: e.y + 16, vx: 0, vy: 240 + wave * 16, c: e.c }); e.t = 1.9; }
+                        if (e.type !== 'meteor' && e.t <= 0 && e.y > 30 && e.y < H * 0.65) { eBullets.push({ x: e.x, y: e.y + 16, vx: 0, vy: 240 + wave * 16, c: e.c }); e.t = 1.9; }
                     }
                     if (Math.hypot(e.x - player.x, e.y - player.y) < 30) { enemies.splice(i, 1); hurt(); continue; }
                     for (const b of bullets) {
-                        if (!b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < 24) {
+                        if (b.pierce > 0 && !b.hit.has(e) && Math.hypot(b.x - e.x, b.y - e.y) < 24) {
                             b.hit.add(e); b.pierce--; e.hp -= b.dmg;
-                            if (e.hp <= 0) {
-                                score += 30 * wave; ultiCharge = Math.min(100, ultiCharge + 9);
-                                orbs.push({ x: e.x, y: e.y, vy: 70, val: 5 });
-                                if (Math.random() < 0.22) powerups.push({ x: e.x, y: e.y, type: ['w', 'r', 's'][Math.floor(Math.random() * 3)] });
-                                burst(e.x, e.y, e.c, 14); audio.boom(); enemies.splice(i, 1); break;
-                            }
+                            if (e.hp <= 0) { killEnemy(e); break; }
                         }
                     }
                     if (enemies[i] && enemies[i].y > H + 40) enemies.splice(i, 1);
@@ -914,30 +1175,17 @@
                         if (boss.x < boss.w / 2 + 16 || boss.x > W - boss.w / 2 - 16) boss.vx *= -1;
                         boss.t -= dt;
                         if (boss.t <= 0) {
-                            boss.phase = (boss.phase + 1) % 2;
-                            if (boss.phase === 0) {
-                                // Đạn quạt
-                                [-0.4, -0.2, 0, 0.2, 0.4].forEach(a => eBullets.push({ x: boss.x, y: boss.y + 30, vx: Math.sin(a) * 255, vy: Math.cos(a) * 255, c: '#ff2d78' }));
-                            } else {
-                                // Đạn tỏa vòng
-                                for (let k = 0; k < 10; k++) {
-                                    const a = (k / 10) * Math.PI * 2;
-                                    eBullets.push({ x: boss.x, y: boss.y + 10, vx: Math.cos(a) * 195, vy: Math.sin(a) * 195, c: '#facc15' });
-                                }
-                            }
-                            boss.t = Math.max(0.85, 1.55 - wave * 0.08);
+                            const rage = boss.hp < boss.maxHp / 2;
+                            boss.phase = (boss.phase + 1) % 3;
+                            bossAttack(rage);
+                            boss.t = Math.max(0.85, 1.55 - wave * 0.08) * (rage ? 0.7 : 1);
                         }
                     }
                     for (const b of bullets) {
-                        if (!b.hit.has(boss) && Math.abs(b.x - boss.x) < boss.w / 2 && Math.abs(b.y - boss.y) < boss.h / 2) {
-                            b.hit.add(boss); b.pierce--; boss.hp -= b.dmg;
-                            if (boss.hp <= 0) {
-                                score += 250 * wave; wave++; nextBoss = score + 500; shake = 22;
-                                save.bossKills = (save.bossKills || 0) + 1;
-                                persist();
-                                orbs.push({ x: boss.x, y: boss.y, vy: 50, val: 25 });
-                                burst(boss.x, boss.y, '#facc15', 42); audio.boom(); boss = null; break;
-                            }
+                        if (b.pierce > 0 && !b.hit.has(boss) && Math.abs(b.x - boss.x) < boss.w / 2 && Math.abs(b.y - boss.y) < boss.h / 2) {
+                            b.hit.add(boss); b.pierce--; boss.hp -= b.dmg; boss.flash = 0.06;
+                            ultiCharge = Math.min(100, ultiCharge + 0.6);
+                            if (boss.hp <= 0) { killBoss(); break; }
                         }
                     }
                 }
@@ -952,7 +1200,7 @@
                 for (let i = orbs.length - 1; i >= 0; i--) {
                     const o = orbs[i], dxO = player.x - o.x, dyO = player.y - o.y, dist = Math.hypot(dxO, dyO);
                     if (dist < magR) { o.x += (dxO / dist) * 420 * dt; o.y += (dyO / dist) * 420 * dt; } else o.y += o.vy * dt;
-                    if (dist < 26) { runCoins += o.val; score += o.val * 5; orbs.splice(i, 1); }
+                    if (dist < 26) { audio.coin(); runCoins += o.val * (save.mode === 'hardcore' ? 2 : 1); score += o.val * 5; orbs.splice(i, 1); }
                 }
 
                 for (let i = powerups.length - 1; i >= 0; i--) {
@@ -960,12 +1208,16 @@
                     if (Math.hypot(p.x - player.x, p.y - player.y) < 32) {
                         if (p.type === 'w') wLv = Math.min(4, wLv + 1);
                         if (p.type === 'r') rLv = Math.min(3, rLv + 1);
+                        audio.power();
                         if (p.type === 's') shield = true;
-                        floatText(player.x, player.y - 26, p.type === 's' ? 'KHIÊN!' : 'NÂNG ĐẠN!', '#00f5ff');
+                        if (p.type === 'h') player.hp = Math.min(player.maxHp, player.hp + 1);
+                        floatText(player.x, player.y - 26, { w: 'THÊM TIA!', r: 'BẮN NHANH!', s: 'KHIÊN!', h: '+1 MÁU!' }[p.type], '#00f5ff');
                         powerups.splice(i, 1);
                     }
                 }
 
+                powerups = powerups.filter(p => p.y < H + 30);
+                orbs = orbs.filter(o => o.y < H + 30);
                 particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
                 particles = particles.filter(p => p.life > 0);
                 texts.forEach(t => { t.y -= 45 * dt; t.life -= dt; });
@@ -991,16 +1243,27 @@
 
                 bullets.forEach(b => { ctx.fillStyle = b.c; ctx.fillRect(b.x - 2.5, b.y - 10, 5, 20); });
                 eBullets.forEach(eb => { ctx.fillStyle = eb.c; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill(); });
-                enemies.forEach(e => { ctx.strokeStyle = e.c; ctx.fillStyle = '#0f172a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(e.x, e.y + 16); ctx.lineTo(e.x + 18, e.y - 16); ctx.lineTo(e.x - 18, e.y - 16); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-                if (boss) {
-                    ctx.strokeStyle = '#ff2d78'; ctx.fillStyle = '#1e0a18'; ctx.lineWidth = 3;
-                    ctx.fillRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h);
-                    ctx.strokeRect(boss.x - boss.w / 2, boss.y - boss.h / 2, boss.w, boss.h);
-                    ctx.fillStyle = '#facc15';
-                    ctx.beginPath(); ctx.arc(boss.x, boss.y, 12, 0, Math.PI * 2); ctx.fill();
+                enemies.forEach(drawEnemy);
+                rings.forEach(r => { ctx.globalAlpha = Math.min(1, r.life * 2); ctx.strokeStyle = r.c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); });
+                if (perks.drone && state !== 'GAMEOVER') for (let d = 1; d <= perks.drone; d++) [-1, 1].forEach(side => { ctx.globalAlpha = 1; ctx.fillStyle = '#67e8f9'; ctx.beginPath(); ctx.arc(player.x + side * d * 34, player.y, 6, 0, Math.PI * 2); ctx.fill(); });
+                ctx.globalAlpha = 1;
+                if (boss) drawBoss(boss);
+                if (warnT > 0) {
+                    ctx.textAlign = 'center'; ctx.font = 'bold 22px system-ui';
+                    ctx.fillStyle = Math.floor(warnT * 6) % 2 ? '#ff2d78' : '#fde047';
+                    ctx.fillText('⚠ TRÙM ĐANG TỚI ⚠', W / 2, H * 0.35);
+                    ctx.fillText(BOSSES[bossKind()].name, W / 2, H * 0.35 + 30);
                 }
                 orbs.forEach(o => { ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(o.x, o.y, 6.5, 0, Math.PI * 2); ctx.fill(); });
-                powerups.forEach(p => { ctx.strokeStyle = '#00f5ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.stroke(); });
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 14px system-ui'; ctx.lineWidth = 2;
+                powerups.forEach(p => {
+                    const [ch, col] = { w: ['W', '#00f5ff'], r: ['R', '#fde047'], s: ['S', '#38bdf8'], h: ['♥', '#ff2d78'] }[p.type];
+                    ctx.strokeStyle = ctx.fillStyle = col;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI * 2); ctx.stroke();
+                    ctx.fillText(ch, p.x, p.y);
+                });
+                if (state === 'PLAYING' && combo >= 3) { ctx.fillStyle = '#fde047'; ctx.fillText(`COMBO ${combo}  •  x${mult()}`, W / 2, H - 100); }
+                ctx.textBaseline = 'alphabetic';
                 particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 4, 4); });
                 ctx.globalAlpha = 1;
                 ctx.textAlign = 'center'; ctx.font = 'bold 14px system-ui';
@@ -1011,21 +1274,32 @@
             canvas.addEventListener('pointerdown', e => { audio.unlock(); if (state !== 'PLAYING') return; drag = true; dx = player.x - e.clientX; dy = player.y - e.clientY; });
             canvas.addEventListener('pointermove', e => { if (!drag || state !== 'PLAYING') return; player.x = Math.max(24, Math.min(W - 24, e.clientX + dx)); player.y = Math.max(66, Math.min(H - 36, e.clientY + dy)); });
             addEventListener('pointerup', () => drag = false);
-            addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyE') triggerDash(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerUlti(); if (e.code === 'KeyP') { if (state === 'PLAYING') { state = 'PAUSED'; showScreen('PAUSED'); } else if (state === 'PAUSED') { state = 'PLAYING'; showScreen('PLAYING'); } } });
+            addEventListener('keydown', e => {
+                keys[e.code] = true;
+                if (e.repeat) return;
+                if (e.code === 'KeyE' || e.code === 'Space') triggerDash();
+                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerUlti();
+                if (e.code === 'KeyP' || e.code === 'Escape') setPaused(state === 'PLAYING');
+                if (state === 'PLAYING' && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+            });
+            addEventListener('blur', () => { for (const k in keys) keys[k] = false; drag = false; setPaused(true); });
+            document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+            addEventListener('pagehide', () => { if (['PLAYING', 'PAUSED', 'PICK'].includes(state)) bankRun(); });
+            addEventListener('pointercancel', () => drag = false);
             addEventListener('keyup', e => keys[e.code] = false);
 
-            document.getElementById('modeCampaign').onclick = () => { save.mode = 'campaign'; persist(); renderHangar(); };
-            document.getElementById('modeEndless').onclick = () => { save.mode = 'endless'; persist(); renderHangar(); };
             document.getElementById('startBtn').onclick = startRun;
             document.getElementById('retryBtn').onclick = startRun;
-            document.getElementById('resumeBtn').onclick = () => { state = 'PLAYING'; showScreen('PLAYING'); };
-            document.getElementById('hangarBtn').onclick = () => { state = 'START'; showScreen('START'); };
+            document.getElementById('resumeBtn').onclick = () => setPaused(false);
+            document.getElementById('hangarBtn').onclick = () => { bankRun(); state = 'START'; showScreen('START'); };
             document.getElementById('hangarOverBtn').onclick = () => { state = 'START'; showScreen('START'); };
             document.getElementById('dashBtn').onclick = triggerDash;
             document.getElementById('ultiBtn').onclick = triggerUlti;
-            document.getElementById('pauseBtn').onclick = () => { if (state === 'PLAYING') { state = 'PAUSED'; showScreen('PAUSED'); } };
+            document.getElementById('pauseBtn').onclick = () => setPaused(true);
             document.getElementById('soundBtn').onclick = e => e.currentTarget.classList.toggle('muted', !audio.toggle());
 
+            document.getElementById('soundBtn').classList.toggle('muted', !save.sound);
+            if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
             renderHangar();
             const loop = now => { const dt = Math.min(0.05, (now - lastT) / 1000 || 0); lastT = now; update(dt); render(); requestAnimationFrame(loop); };
             requestAnimationFrame(loop);
